@@ -1,0 +1,11 @@
+{
+  "name": "chat-scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "load-test": "node load-test.mjs"
+  },
+  "dependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}
