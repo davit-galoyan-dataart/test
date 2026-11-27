@@ -1,3 +1,21 @@
+# Two federated chat servers (A and B), one PostgreSQL (a database per server) and Mailpit.
+#
+#   Server A  web http://localhost:8080   Jabber chat-a.local  localhost:5222
+#   Server B  web http://localhost:8081   Jabber chat-b.local  localhost:5223
+#   Mailpit   http://localhost:8025       (password-reset emails of both servers)
+#
+# A and B federate over XMPP (port 5269 on the internal network): users of A can befriend and
+# message users of B as user@chat-b.local, from the web UI or from a Jabber client.
+
+x-app: &app
+  build: .
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+    mail:
+      condition: service_started
+
 services:
   db:
     image: postgres:16-alpine
@@ -14,30 +32,51 @@ services:
       retries: 30
     restart: unless-stopped
 
-  # Catches password-reset emails; open http://localhost:8025 to read them.
   mail:
     image: axllent/mailpit:v1.21
     ports:
       - "${MAIL_UI_PORT:-8025}:8025"
     restart: unless-stopped
 
+  # Server A
   app:
-    build: .
+    <<: *app
     environment:
       DATABASE_URL: postgres://chat:chat@db:5432/chat
       SMTP_URL: smtp://mail:1025
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      XMPP_DOMAIN: chat-a.local
+      XMPP_PEERS: chat-b.local=app-b:5269
+      ADMIN_USERNAMES: ${ADMIN_USERNAMES:-}
     ports:
       - "${APP_PORT:-8080}:8080"
+      - "${XMPP_PORT:-5222}:5222"
     volumes:
       - uploads:/data/uploads
-    depends_on:
-      db:
-        condition: service_healthy
-      mail:
-        condition: service_started
-    restart: unless-stopped
+    networks:
+      default:
+        aliases: [chat-a.local]
+
+  # Server B: same image, own database, own XMPP domain.
+  app-b:
+    <<: *app
+    environment:
+      DATABASE_URL: postgres://chat:chat@db:5432/chat_b
+      SMTP_URL: smtp://mail:1025
+      PUBLIC_URL: ${PUBLIC_URL_B:-http://localhost:8081}
+      XMPP_DOMAIN: chat-b.local
+      XMPP_PEERS: chat-a.local=app:5269
+      ADMIN_USERNAMES: ${ADMIN_USERNAMES:-}
+    ports:
+      - "${APP_B_PORT:-8081}:8080"
+      - "${XMPP_B_PORT:-5223}:5222"
+    volumes:
+      - uploads-b:/data/uploads
+    networks:
+      default:
+        aliases: [chat-b.local]
 
 volumes:
   pgdata:
   uploads:
+  uploads-b:

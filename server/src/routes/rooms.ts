@@ -182,7 +182,7 @@ roomsRouter.post('/rooms/:id/bans', async (req, res) => {
   const id = intParam(req, 'id');
   let targetId = Number(req.body?.userId);
   if (!Number.isSafeInteger(targetId)) {
-    const u = await q1<{ id: number }>('SELECT id FROM users WHERE lower(username) = lower($1)', [
+    const u = await q1<{ id: number }>('SELECT id FROM users WHERE lower(username) = lower($1) AND remote_jid IS NULL', [
       str(req.body, 'username', { max: 64 }),
     ]);
     if (!u) throw notFound('User not found');
@@ -254,7 +254,7 @@ roomsRouter.post('/rooms/:id/invitations', async (req, res) => {
   const { chat } = await requireMember(id, me);
   if (chat.kind !== 'room') throw badRequest('Only rooms accept invitations');
   const username = str(req.body, 'username', { max: 64 });
-  const target = await q1<{ id: number }>('SELECT id FROM users WHERE lower(username) = lower($1)', [username]);
+  const target = await q1<{ id: number }>('SELECT id FROM users WHERE lower(username) = lower($1) AND remote_jid IS NULL', [username]);
   if (!target) throw notFound('User not found');
   if (await q1('SELECT 1 FROM chat_members WHERE chat_id = $1 AND user_id = $2', [id, target.id])) {
     throw conflict('User is already a member');

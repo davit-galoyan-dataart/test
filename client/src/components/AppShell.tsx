@@ -3,6 +3,7 @@ import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { api } from '../api';
 import { disconnectSocket } from '../socket';
 import { useStore } from '../store';
+import { AdminPage } from '../pages/AdminPage';
 import { ContactsPage } from '../pages/ContactsPage';
 import { PrivateRoomsPage } from '../pages/PrivateRoomsPage';
 import { ProfilePage } from '../pages/ProfilePage';
@@ -49,6 +50,7 @@ function TopBar() {
   const invitations = useStore((s) => s.invitations.length);
   const incoming = useStore((s) => s.friends.incoming.length);
   const connected = useStore((s) => s.connected);
+  const isAdmin = useStore((s) => !!s.me?.isAdmin);
   const navigate = useNavigate();
   const signOut = async () => {
     await api.post('/auth/logout').catch(() => {});
@@ -74,6 +76,11 @@ function TopBar() {
         <NavLink to="/sessions" className="nav-link">
           Sessions
         </NavLink>
+        {isAdmin && (
+          <NavLink to="/admin" className="nav-link">
+            Admin
+          </NavLink>
+        )}
         <ProfileMenu />
         <button className="nav-link" onClick={signOut}>
           Sign out
@@ -107,6 +114,7 @@ export function AppShell() {
           <Route path="/contacts" element={<ContactsPage />} />
           <Route path="/sessions" element={<SessionsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>

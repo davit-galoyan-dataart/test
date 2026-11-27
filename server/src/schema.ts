@@ -8,6 +8,10 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_uq ON users (lower(email));
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_uq ON users (lower(username));
+-- Federation: users of other XMPP servers are mirrored as "remote" accounts that cannot sign in.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS remote_jid TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS users_remote_jid_uq ON users (remote_jid) WHERE remote_jid IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS sessions (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),

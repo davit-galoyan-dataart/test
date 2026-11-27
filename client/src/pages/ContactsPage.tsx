@@ -34,6 +34,7 @@ function FriendRow({ friend }: { friend: PersonRef }) {
     <tr>
       <td>
         <StatusDot status={status} /> {friend.username}
+        {friend.remote && <span className="tag" title="User of another server (federation)">remote</span>}
       </td>
       <td className="muted">{statusLabel(status)}</td>
       <td className="actions">
@@ -85,7 +86,7 @@ export function ContactsPage() {
       <form className="card form add-friend" onSubmit={send}>
         <h3>Add a friend</h3>
         <div className="row">
-          <input placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+          <input placeholder="Username or user@server" value={username} onChange={(e) => setUsername(e.target.value)} required />
           <input placeholder="Message (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className="grow" />
           <button className="btn primary">Send request</button>
         </div>

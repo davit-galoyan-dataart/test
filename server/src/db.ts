@@ -40,6 +40,11 @@ export async function migrate(): Promise<void> {
       await pool.query('SELECT 1');
       break;
     } catch (e) {
+      // The server can share one PostgreSQL with others (e.g. federation demo): create its database.
+      if ((e as { code?: string }).code === '3D000') {
+        await createDatabase();
+        continue;
+      }
       if (attempt >= 60) throw e;
       console.log(`[db] waiting for database (${attempt})...`);
       await new Promise((r) => setTimeout(r, 1000));
@@ -51,6 +56,22 @@ export async function migrate(): Promise<void> {
     await c.query(SCHEMA);
   });
   console.log('[db] schema ready');
+}
+
+async function createDatabase() {
+  const url = new URL(config.databaseUrl);
+  const name = decodeURIComponent(url.pathname.slice(1));
+  url.pathname = '/postgres';
+  const admin = new pg.Client({ connectionString: url.toString() });
+  await admin.connect();
+  try {
+    await admin.query(`CREATE DATABASE "${name.replace(/"/g, '""')}"`);
+    console.log(`[db] created database ${name}`);
+  } catch (e) {
+    if ((e as { code?: string }).code !== '42P04') throw e; // already exists (created concurrently)
+  } finally {
+    await admin.end();
+  }
 }
 
 export function isUniqueViolation(e: unknown): boolean {

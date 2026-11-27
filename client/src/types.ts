@@ -5,6 +5,7 @@ export interface User {
   id: number;
   username: string;
   email: string;
+  isAdmin?: boolean;
 }
 
 export interface ChatSummary {
@@ -63,6 +64,8 @@ export interface Message {
 export interface PersonRef {
   id: number;
   username: string;
+  /** A user of another (federated) server; username is their full address. */
+  remote?: boolean;
   message?: string;
   created_at?: string;
 }

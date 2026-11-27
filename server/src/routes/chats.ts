@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
-import { canMessage, isAdminRole, requireMember, requireWritable } from '../access.js';
+import { canMessage, dmPeer, isAdminRole, requireMember, requireWritable } from '../access.js';
+import { publishMessage } from '../dm.js';
 import { config } from '../config.js';
 import { q, q1, tx } from '../db.js';
 import { isInlineImage, removeStoredFiles, storagePath } from '../files.js';
@@ -199,7 +200,9 @@ chatsRouter.post('/chats/:id/messages', guardChatWrite, receiveFiles, async (req
       return m!.id;
     });
     const message = await loadMessage(messageId);
-    emitToChat(chatId, 'message:new', message);
+    const kind = (await q1<{ kind: string }>('SELECT kind FROM chats WHERE id = $1', [chatId]))?.kind;
+    const peerId = kind === 'dm' ? await dmPeer(chatId, me) : null;
+    publishMessage(message!, peerId ? { peerId } : null);
     res.status(201).json({ message });
   } catch (e) {
     await removeStoredFiles(files.map((f) => f.filename));

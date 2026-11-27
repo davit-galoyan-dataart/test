@@ -27,6 +27,6 @@ COPY --from=server /app/server/dist ./dist
 COPY --from=client /app/client/dist /app/client/dist
 RUN mkdir -p /data/uploads && chown -R node:node /data
 USER node
-EXPOSE 8080
+EXPOSE 8080 5222 5269
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s CMD wget -qO- http://127.0.0.1:8080/api/health || exit 1
 CMD ["node", "dist/index.js"]

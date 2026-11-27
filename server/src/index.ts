@@ -12,6 +12,8 @@ import { authRouter } from './routes/auth.js';
 import { chatsRouter } from './routes/chats.js';
 import { friendsRouter } from './routes/friends.js';
 import { roomsRouter } from './routes/rooms.js';
+import { adminRouter } from './routes/admin.js';
+import { startXmpp } from './xmpp/index.js';
 
 async function main() {
   fs.mkdirSync(config.uploadDir, { recursive: true });
@@ -29,7 +31,7 @@ async function main() {
 
   app.use('/api', loadAuth);
   app.use('/api', authRouter);
-  app.use('/api', requireAuth, friendsRouter, roomsRouter, chatsRouter);
+  app.use('/api', requireAuth, friendsRouter, roomsRouter, chatsRouter, adminRouter);
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 
   // The built SPA; every non-API path falls back to index.html for client-side routing.
@@ -58,6 +60,7 @@ async function main() {
   const server = http.createServer(app);
   initRealtime(server);
   server.listen(config.port, () => console.log(`[http] listening on :${config.port}`));
+  await startXmpp();
 }
 
 main().catch((e) => {

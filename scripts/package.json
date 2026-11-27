@@ -6,6 +6,7 @@
     "load-test": "node load-test.mjs"
   },
   "dependencies": {
+    "@xmpp/client": "^0.14.0",
     "socket.io-client": "^4.8.4"
   }
 }

@@ -38,16 +38,19 @@ authRouter.post('/auth/register', async (req, res) => {
   const hash = await hashPassword(pass);
   try {
     const user = await tx(async (c) => {
-      const u = await q1<{ id: number }>(
-        'INSERT INTO users (email, username, password_hash) VALUES ($1, $2, $3) RETURNING id',
-        [email, username, hash],
+      // The first account on a fresh server, and any listed in ADMIN_USERNAMES, administer the server.
+      const u = await q1<{ id: number; is_admin: boolean }>(
+        `INSERT INTO users (email, username, password_hash, is_admin)
+         VALUES ($1, $2, $3, NOT EXISTS (SELECT 1 FROM users WHERE remote_jid IS NULL) OR lower($2) = ANY($4::text[]))
+         RETURNING id, is_admin`,
+        [email, username, hash, config.adminUsernames],
         c,
       );
       const s = await createSession(u!.id, req, c);
-      return { id: u!.id, token: s.token };
+      return { id: u!.id, isAdmin: u!.is_admin, token: s.token };
     });
     setSessionCookie(res, user.token, true);
-    res.status(201).json({ user: { id: user.id, username, email } });
+    res.status(201).json({ user: { id: user.id, username, email, isAdmin: user.isAdmin } });
   } catch (e) {
     if (isUniqueViolation(e)) {
       const taken = (e as any).constraint === 'users_email_uq' ? 'Email' : 'Username';
@@ -61,8 +64,8 @@ authRouter.post('/auth/login', async (req, res) => {
   const email = str(req.body, 'email').toLowerCase();
   const pass = str(req.body, 'password', { trim: false });
   const remember = req.body?.remember !== false;
-  const user = await q1<{ id: number; username: string; email: string; password_hash: string }>(
-    'SELECT id, username, email, password_hash FROM users WHERE lower(email) = $1',
+  const user = await q1<{ id: number; username: string; email: string; password_hash: string; is_admin: boolean }>(
+    'SELECT id, username, email, password_hash, is_admin FROM users WHERE lower(email) = $1 AND remote_jid IS NULL',
     [email],
   );
   if (!user || !(await verifyPassword(pass, user.password_hash))) {
@@ -70,7 +73,7 @@ authRouter.post('/auth/login', async (req, res) => {
   }
   const s = await createSession(user.id, req);
   setSessionCookie(res, s.token, remember);
-  res.json({ user: { id: user.id, username: user.username, email: user.email } });
+  res.json({ user: { id: user.id, username: user.username, email: user.email, isAdmin: user.is_admin } });
 });
 
 authRouter.post('/auth/logout', async (req, res) => {
@@ -84,12 +87,12 @@ authRouter.post('/auth/logout', async (req, res) => {
 
 authRouter.get('/auth/me', requireAuth, (req, res) => {
   const a = userAuth(req);
-  res.json({ user: { id: a.userId, username: a.username, email: a.email } });
+  res.json({ user: { id: a.userId, username: a.username, email: a.email, isAdmin: a.isAdmin } });
 });
 
 authRouter.post('/auth/forgot-password', async (req, res) => {
   const email = str(req.body, 'email').toLowerCase();
-  const user = await q1<{ id: number; email: string }>('SELECT id, email FROM users WHERE lower(email) = $1', [email]);
+  const user = await q1<{ id: number; email: string }>('SELECT id, email FROM users WHERE lower(email) = $1 AND remote_jid IS NULL', [email]);
   if (user) {
     const token = newToken();
     await q(`INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '1 hour')`, [

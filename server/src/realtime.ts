@@ -4,6 +4,7 @@ import { Server, type Socket } from 'socket.io';
 import { resolveSession, SESSION_COOKIE, type AuthCtx } from './auth.js';
 import { config } from './config.js';
 import { q } from './db.js';
+import { hooks } from './hooks.js';
 
 export type PresenceStatus = 'online' | 'afk' | 'offline';
 
@@ -33,6 +34,39 @@ function refreshPresence(userId: number) {
   else statuses.set(userId, next);
   // 300 concurrent users: broadcasting every change to everyone is cheap and keeps clients simple.
   io.emit('presence', { userId, status: next });
+  hooks.emit('presence', userId, next);
+}
+
+/**
+ * Presence of a connection that is not a browser tab, e.g. a Jabber client: it counts as an active
+ * tab while the client says it is available and as an idle one while it reports "away".
+ */
+export function setExternalPresence(userId: number, key: string, active: boolean) {
+  let t = tabs.get(userId);
+  if (!t) tabs.set(userId, (t = new Map()));
+  t.set(key, active ? Number.POSITIVE_INFINITY : 0);
+  refreshPresence(userId);
+}
+
+export function removeExternalPresence(userId: number, key: string) {
+  const t = tabs.get(userId);
+  t?.delete(key);
+  if (t && t.size === 0) tabs.delete(userId);
+  refreshPresence(userId);
+}
+
+/** Presence of a user of another server, as reported by that server. */
+export function setRemotePresence(userId: number, status: PresenceStatus) {
+  const prev = statuses.get(userId) ?? 'offline';
+  if (prev === status) return;
+  if (status === 'offline') statuses.delete(userId);
+  else statuses.set(userId, status);
+  io.emit('presence', { userId, status });
+  hooks.emit('presence', userId, status);
+}
+
+export function webSocketCount(): number {
+  return io?.engine.clientsCount ?? 0;
 }
 
 export function presenceSnapshot(): Record<number, PresenceStatus> {

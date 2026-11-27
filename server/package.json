@@ -9,6 +9,7 @@
     "dev": "tsx watch src/index.ts"
   },
   "dependencies": {
+    "@xmpp/xml": "^0.14.0",
     "bcryptjs": "^3.0.3",
     "cookie": "^2.0.2",
     "cookie-parser": "^1.4.7",
@@ -16,6 +17,7 @@
     "multer": "^2.5.0",
     "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
+    "selfsigned": "^5.5.0",
     "socket.io": "^4.8.4"
   },
   "devDependencies": {

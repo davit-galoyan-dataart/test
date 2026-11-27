@@ -77,6 +77,8 @@ export function connectSocket(onRevoked: () => void) {
   s.on('message:deleted', (p: { chatId: number; id: number }) => bus.emit('message:deleted', p));
 
   s.on('chats:changed', () => void store.getState().loadChats());
+  // Messages read in a Jabber client.
+  s.on('chat:read', ({ chatId }: { chatId: number }) => store.getState().setUnread(chatId, 0));
   s.on('friends:changed', () => void store.getState().loadFriends());
   s.on('invitations:changed', () => void store.getState().loadInvitations());
   s.on('chat:members', (p: { chatId: number }) => {

@@ -12,6 +12,7 @@ export interface AuthCtx {
   username: string;
   email: string;
   sessionId: string;
+  isAdmin: boolean;
 }
 
 declare global {
@@ -62,8 +63,8 @@ export function clearSessionCookie(res: Response) {
 
 export async function resolveSession(token: string | undefined): Promise<AuthCtx | null> {
   if (!token) return null;
-  const row = await q1<{ session_id: string; user_id: number; username: string; email: string; stale: boolean }>(
-    `SELECT s.id AS session_id, u.id AS user_id, u.username, u.email,
+  const row = await q1<{ session_id: string; user_id: number; username: string; email: string; is_admin: boolean; stale: boolean }>(
+    `SELECT s.id AS session_id, u.id AS user_id, u.username, u.email, u.is_admin,
             s.last_seen_at < now() - interval '1 minute' AS stale
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > now()`,
@@ -77,7 +78,7 @@ export async function resolveSession(token: string | undefined): Promise<AuthCtx
       config.sessionTtlDays,
     ]).catch(() => {});
   }
-  return { userId: row.user_id, username: row.username, email: row.email, sessionId: row.session_id };
+  return { userId: row.user_id, username: row.username, email: row.email, sessionId: row.session_id, isAdmin: row.is_admin };
 }
 
 export async function loadAuth(req: Request, _res: Response, next: NextFunction) {
